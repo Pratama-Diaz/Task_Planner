@@ -1,0 +1,412 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — Personal Task Planner{% endblock %}
+
+{% block content %}
+<div class="container workspace">
+
+    <!-- Workspace Header -->
+    <section class="workspace-header">
+        <div>
+            <p id="today-date" class="workspace-date"></p>
+            <h1 class="workspace-title">Daftar Tugas</h1>
+        </div>
+        <button type="button" id="btn-open-task-modal" class="btn btn-primary">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Tugas Baru</span>
+            <span class="kbd" aria-hidden="true">N</span>
+        </button>
+    </section>
+
+    <!-- Summary & Progress Panel -->
+    {% set progress_pct = ((summary.selesai / summary.total) * 100)|round|int if summary.total > 0 else 0 %}
+    <section class="summary-panel" aria-label="Ringkasan tugas">
+        <div class="summary-grid">
+            <div class="stat-item">
+                <div>
+                    <p class="stat-label">Total Tugas</p>
+                    <p class="stat-value">{{ summary.total }}</p>
+                </div>
+                <span class="stat-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                        <path d="M2 17l10 5 10-5"></path>
+                        <path d="M2 12l10 5 10-5"></path>
+                    </svg>
+                </span>
+            </div>
+
+            <div class="stat-item">
+                <div>
+                    <p class="stat-label">Selesai</p>
+                    <p class="stat-value">{{ summary.selesai }}</p>
+                </div>
+                <span class="stat-icon stat-icon-done" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                </span>
+            </div>
+
+            <div class="stat-item">
+                <div>
+                    <p class="stat-label">Belum Selesai</p>
+                    <p class="stat-value">{{ summary.belum_selesai }}</p>
+                </div>
+                <span class="stat-icon stat-icon-pending" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                </span>
+            </div>
+        </div>
+
+        <div class="progress-strip">
+            <div class="progress-track" role="progressbar" aria-valuenow="{{ progress_pct }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-fill" style="width: {{ progress_pct }}%;"></div>
+            </div>
+            <span class="progress-label">{{ progress_pct }}% selesai</span>
+        </div>
+    </section>
+
+    {% if tasks|length > 0 %}
+    <!-- Filter, Search & Sort Toolbar -->
+    <section class="task-toolbar" aria-label="Filter dan pencarian tugas">
+        <div class="filter-tabs" role="tablist" aria-label="Filter status dan jenis tugas">
+            <button type="button" class="filter-tab is-active" data-filter="all" role="tab" aria-selected="true">
+                <span>Semua</span>
+                <span class="tab-count" data-count-for="all">{{ tasks|length }}</span>
+            </button>
+            <button type="button" class="filter-tab" data-filter="pending" role="tab" aria-selected="false">
+                <span>Aktif</span>
+                <span class="tab-count" data-count-for="pending">{{ summary.belum_selesai }}</span>
+            </button>
+            <button type="button" class="filter-tab" data-filter="done" role="tab" aria-selected="false">
+                <span>Selesai</span>
+                <span class="tab-count" data-count-for="done">{{ summary.selesai }}</span>
+            </button>
+            <button type="button" class="filter-tab" data-filter="assignment" role="tab" aria-selected="false">
+                <span>Assignment</span>
+                <span class="tab-count" data-count-for="assignment">0</span>
+            </button>
+            <button type="button" class="filter-tab" data-filter="exam" role="tab" aria-selected="false">
+                <span>Exam</span>
+                <span class="tab-count" data-count-for="exam">0</span>
+            </button>
+        </div>
+
+        <div class="toolbar-controls">
+            <div class="search-box">
+                <span class="search-icon" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                </span>
+                <input type="search" id="task-search" class="search-input" placeholder="Cari tugas..." aria-label="Cari tugas">
+                <span class="kbd kbd-subtle search-kbd" aria-hidden="true">/</span>
+            </div>
+
+            <select id="task-sort" class="sort-select" aria-label="Urutkan tugas">
+                <option value="newest">Terbaru</option>
+                <option value="deadline-asc">Deadline Terdekat</option>
+                <option value="deadline-desc">Deadline Terjauh</option>
+                <option value="title-asc">Judul A–Z</option>
+            </select>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Task List -->
+    <section aria-label="Daftar tugas">
+        {% if tasks|length == 0 %}
+        <div class="empty-state">
+            <div class="empty-illustration" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 11l3 3L22 4"></path>
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                </svg>
+            </div>
+            <h2 class="empty-title">Belum ada tugas tercatat</h2>
+            <p class="empty-desc">Tambahkan tugas kuliah atau jadwal ujian pertamamu untuk mulai memantau tenggat waktu.</p>
+            <button type="button" class="btn btn-primary" data-open-task-modal>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>Buat Tugas Pertama</span>
+            </button>
+        </div>
+        {% else %}
+        <div id="task-list" class="task-list">
+            {% for task in tasks %}
+            {% set is_done = (task.status == 'Selesai') %}
+            <article
+                class="task-item {% if is_done %}is-done{% endif %}"
+                data-id="{{ task.id }}"
+                data-title="{{ task.title|lower }}"
+                data-desc="{{ task.description|lower }}"
+                data-status="{{ 'done' if is_done else 'pending' }}"
+                data-type="{{ task.task_type|lower }}"
+                data-deadline="{{ task.deadline }}"
+            >
+                <!-- Interactive Completion Checkbox -->
+                <form action="{{ url_for('ubah_status', task_id=task.id) }}" method="POST" class="task-check-form">
+                    <input type="hidden" name="status_baru" value="{{ 'Belum Dikerjakan' if is_done else 'Selesai' }}">
+                    <button
+                        type="submit"
+                        class="task-check-btn {% if is_done %}is-checked{% endif %}"
+                        title="{{ 'Tandai belum dikerjakan' if is_done else 'Tandai selesai' }}"
+                        aria-label="{{ 'Tandai ' + task.title + ' belum dikerjakan' if is_done else 'Tandai ' + task.title + ' selesai' }}"
+                    >
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                    </button>
+                </form>
+
+                <!-- Task Content -->
+                <div class="task-main">
+                    <div class="task-top-row">
+                        <h3 class="task-title">{{ task.title }}</h3>
+                        <span class="task-id-tag">#{{ task.id }}</span>
+                    </div>
+
+                    <p class="task-desc">{{ task.description }}</p>
+
+                    <div class="task-meta-row">
+                        {% if task.task_type == "Assignment" %}
+                        <span class="meta-pill pill-assignment">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                            </svg>
+                            <span>Assignment &middot; {{ task.file_type }}</span>
+                        </span>
+                        {% else %}
+                        <span class="meta-pill pill-exam">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                                <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+                            </svg>
+                            <span>Exam &middot; {{ task.exam_type }}</span>
+                        </span>
+                        {% endif %}
+
+                        <span
+                            class="meta-pill pill-deadline"
+                            data-deadline-display="{{ task.deadline }}"
+                            data-done="{{ 'true' if is_done else 'false' }}"
+                        >
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                <line x1="16" y1="2" x2="16" y2="6"></line>
+                                <line x1="8" y1="2" x2="8" y2="6"></line>
+                                <line x1="3" y1="10" x2="21" y2="10"></line>
+                            </svg>
+                            <span class="deadline-text">{{ task.deadline }}</span>
+                        </span>
+
+                        <span class="meta-pill {% if is_done %}pill-status-done{% else %}pill-status-pending{% endif %}">
+                            {{ task.status }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Task Actions -->
+                <div class="task-actions">
+                    <form action="{{ url_for('ubah_status', task_id=task.id) }}" method="POST" class="inline-form">
+                        <input type="hidden" name="status_baru" value="{{ 'Belum Dikerjakan' if is_done else 'Selesai' }}">
+                        <button type="submit" class="task-action-btn" title="{{ 'Kembalikan ke aktif' if is_done else 'Selesaikan tugas' }}">
+                            {% if is_done %}
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="1 4 1 10 7 10"></polyline>
+                                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                            </svg>
+                            <span>Buka Lagi</span>
+                            {% else %}
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                            <span>Selesai</span>
+                            {% endif %}
+                        </button>
+                    </form>
+
+                    <form id="delete-form-{{ task.id }}" action="{{ url_for('hapus_tugas', task_id=task.id) }}" method="POST" class="hidden"></form>
+                    <button
+                        type="button"
+                        class="task-action-btn is-danger"
+                        data-delete-id="{{ task.id }}"
+                        data-delete-title="{{ task.title }}"
+                        aria-label="Hapus {{ task.title }}"
+                        title="Hapus tugas"
+                    >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                    </button>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+
+        <!-- Empty State for Active Filters/Search -->
+        <div id="filter-empty-state" class="empty-state hidden">
+            <div class="empty-illustration" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+            </div>
+            <h2 class="empty-title">Tidak ada tugas yang cocok</h2>
+            <p class="empty-desc">Coba ubah kata kunci pencarian atau pilih tab filter lain.</p>
+            <button type="button" id="btn-reset-filters" class="btn btn-secondary">Reset Filter</button>
+        </div>
+        {% endif %}
+    </section>
+
+</div>
+
+<!-- Modal: Tambah Tugas Baru -->
+<div id="task-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="task-modal-title" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h2 id="task-modal-title" class="modal-title">Tambah Tugas Baru</h2>
+            <button type="button" class="icon-btn" data-close-modal="task-modal" aria-label="Tutup dialog">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+
+        <form action="{{ url_for('tambah_tugas') }}" method="POST" id="create-task-form" class="modal-form">
+            <div class="modal-body">
+                <!-- Segmented Type Switcher -->
+                <div class="form-group">
+                    <label>Jenis Tugas</label>
+                    <input type="hidden" id="jenis_tugas" name="jenis_tugas" value="assignment">
+                    <div class="segmented-control" role="radiogroup" aria-label="Pilih jenis tugas">
+                        <button type="button" class="segment-btn is-active" data-task-type="assignment" aria-pressed="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                            </svg>
+                            <span>Assignment</span>
+                        </button>
+                        <button type="button" class="segment-btn" data-task-type="exam" aria-pressed="false">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                                <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+                            </svg>
+                            <span>Exam</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="judul">Judul Tugas</label>
+                    <input
+                        type="text"
+                        id="judul"
+                        name="judul"
+                        class="form-input"
+                        placeholder="Misal: Laporan Praktikum Basis Data Modul 3"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="deskripsi">Deskripsi</label>
+                    <textarea
+                        id="deskripsi"
+                        name="deskripsi"
+                        class="form-textarea"
+                        rows="3"
+                        placeholder="Catatan pengerjaan, materi ujian, atau syarat pengumpulan"
+                        required
+                    ></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="deadline">Deadline</label>
+                    <input type="date" id="deadline" name="deadline" class="form-input" required>
+                    <div class="date-presets" aria-label="Pilih cepat tanggal deadline">
+                        <button type="button" class="preset-btn" data-date-offset="0">Hari ini</button>
+                        <button type="button" class="preset-btn" data-date-offset="1">Besok</button>
+                        <button type="button" class="preset-btn" data-date-offset="3">3 hari lagi</button>
+                        <button type="button" class="preset-btn" data-date-offset="7">Minggu depan</button>
+                    </div>
+                </div>
+
+                <!-- Dynamic Assignment Field -->
+                <div id="field-file-type" class="form-group">
+                    <label>Format File Pengumpulan</label>
+                    <input type="hidden" id="file_type" name="file_type" value="PDF">
+                    <div class="chip-group" data-chip-target="file_type">
+                        <button type="button" class="choice-chip is-active" data-value="PDF">PDF</button>
+                        <button type="button" class="choice-chip" data-value="Word">Word</button>
+                        <button type="button" class="choice-chip" data-value="ZIP">ZIP</button>
+                        <button type="button" class="choice-chip" data-value="Lainnya">Lainnya</button>
+                    </div>
+                </div>
+
+                <!-- Dynamic Exam Field -->
+                <div id="field-exam-type" class="form-group hidden">
+                    <label>Kategori Ujian</label>
+                    <input type="hidden" id="exam_type" name="exam_type" value="UTS">
+                    <div class="chip-group" data-chip-target="exam_type">
+                        <button type="button" class="choice-chip" data-value="Quiz">Quiz</button>
+                        <button type="button" class="choice-chip is-active" data-value="UTS">UTS</button>
+                        <button type="button" class="choice-chip" data-value="UAS">UAS</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-close-modal="task-modal">Batal</button>
+                <button type="submit" class="btn btn-primary" id="btn-submit-task">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    <span>Tambah Tugas</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Konfirmasi Hapus Tugas -->
+<div id="delete-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-header">
+            <h2 id="delete-modal-title" class="modal-title">Hapus Tugas</h2>
+            <button type="button" class="icon-btn" data-close-modal="delete-modal" aria-label="Tutup dialog">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+
+        <div class="modal-body">
+            <p class="confirm-text">
+                Tugas yang dihapus tidak dapat dipulihkan. Lanjutkan menghapus tugas ini?
+                <span id="delete-task-name" class="confirm-task-name"></span>
+            </p>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-close-modal="delete-modal">Batal</button>
+            <button type="button" id="btn-confirm-delete" class="btn btn-danger">Hapus Tugas</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
